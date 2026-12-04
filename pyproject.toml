@@ -1,0 +1,15 @@
+[project]
+name = "post-quantum-crypto-safety-check"
+version = "1.0.0"
+description = "Evidence-based post-quantum readiness auditing for Unix systems"
+requires-python = ">=3.10"
+license = { text = "BSD-3-Clause" }
+authors = [{ name = "Dmitry Kalashnikov", email = "dvk@klimb.com" }]
+dependencies = []
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
