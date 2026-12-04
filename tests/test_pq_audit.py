@@ -41,7 +41,10 @@ class AlgorithmTests(unittest.TestCase):
             (["curve25519-sha256"], audit.SSH_PQ_KEX, audit.Status.ACTION),
             (["ssh-ed25519"], audit.SSH_PQ_KEYS, audit.Status.ACTION),
             (["sk-ssh-ed25519@openssh.com"], audit.SSH_PQ_KEYS, audit.Status.ACTION),
+            (["ssh-mldsa44-ed25519"], audit.SSH_PQ_KEYS, audit.Status.PQ_READY),
             (["ssh-mldsa44-ed25519@openssh.com"], audit.SSH_PQ_KEYS, audit.Status.PQ_READY),
+            (["ssh-mldsa44-ed25519", "ssh-ed25519"], audit.SSH_PQ_KEYS, audit.Status.PQ_READY),
+            (["ssh-mldsa44-ed25519-draft"], audit.SSH_PQ_KEYS, audit.Status.UNKNOWN),
             (["experimental-mlkem"], audit.SSH_PQ_KEX, audit.Status.UNKNOWN),
             ([], audit.SSH_PQ_KEX, audit.Status.UNKNOWN),
         ]
@@ -90,6 +93,23 @@ class AlgorithmTests(unittest.TestCase):
         self.assertEqual(findings["policy.hostkeyalgorithms"].status, audit.Status.ACTION)
         self.assertEqual(findings["policy.pubkeyacceptedalgorithms"].status, audit.Status.UNKNOWN)
         self.assertIn("curve25519-sha256", findings["policy.kexalgorithms"].evidence[0])
+
+    def test_modern_ssh_signatures_preserve_classical_fallback_warnings(self) -> None:
+        report = audit.Report("Linux", "test")
+        audit.Auditor(FakeRunner({}), report).record_ssh_policy(
+            "kexalgorithms mlkem768x25519-sha256\n"
+            "hostkeyalgorithms ssh-mldsa44-ed25519,ssh-ed25519\n"
+            "pubkeyacceptedalgorithms ssh-mldsa44-ed25519,ssh-ed25519\n",
+            "policy",
+            "Test policy",
+        )
+        findings = {finding.id: finding for finding in report.observations}
+        for keyword in ("hostkeyalgorithms", "pubkeyacceptedalgorithms"):
+            with self.subTest(keyword=keyword):
+                self.assertEqual(findings[f"policy.{keyword}"].status, audit.Status.PQ_READY)
+                fallback = findings[f"policy.{keyword}.fallback"]
+                self.assertEqual(fallback.status, audit.Status.REVIEW)
+                self.assertIn("Classical algorithms permitted: ssh-ed25519", fallback.evidence)
 
     def test_tls_groups_are_not_inferred_from_cipher_suites(self) -> None:
         for text, expected in (
@@ -338,14 +358,24 @@ class AuditTests(unittest.TestCase):
                 "debug1: kex: algorithm: mlkem768x25519-sha256\n"
                 "debug1: kex: host key algorithm: ssh-ed25519\n"
                 "debug1: kex: algorithm: curve25519-sha256\n"
+                "debug1: kex: host key algorithm: ssh-mldsa44-ed25519\n"
                 "debug1: irrelevant secret-comment\n"
             )
             report = audit.Report("Linux", "test")
             audit.Auditor(FakeRunner({}), report).check_ssh_log(path, 0)
             self.assertEqual(
                 [finding.status for finding in report.findings],
-                [audit.Status.PQ_READY, audit.Status.ACTION, audit.Status.ACTION],
+                [
+                    audit.Status.PQ_READY,
+                    audit.Status.ACTION,
+                    audit.Status.ACTION,
+                    audit.Status.PQ_READY,
+                ],
             )
+            payload = report.to_dict()
+            self.assertEqual(len(payload["findings"]), 4)
+            self.assertEqual(payload["findings"][-1]["status"], "pq_ready")
+            self.assertIn("ssh-mldsa44-ed25519", report.to_text())
             self.assertNotIn("secret-comment", report.to_text())
 
     def test_certificate_rejects_private_material_without_running_openssl(self) -> None:

@@ -34,6 +34,9 @@ text or JSON reports. Requires **Python 3.10+**.
 Reports show **observed problems, concrete solution guidance, and known
 capabilities/settings**.
 
+For the history, threat model, and a four-platform remediation workflow, read
+[Post-quantum crypto is a deployment problem: lessons from OpenBSD and OpenSSH](ARTICLE.md).
+
 ## Run
 
 ```sh
@@ -159,8 +162,12 @@ not these version numbers, drive findings.
 Hybrid key exchange addresses **harvest now, decrypt later**. RSA, ECDSA, and
 Ed25519 authentication require a separate migration plan; increasing RSA key
 size does not solve quantum vulnerability. The explicit signature allowlist
-also recognizes `ssh-mldsa44-ed25519@openssh.com` where supported, without
-assuming it exists on every OpenSSH build.
+recognizes `ssh-mldsa44-ed25519`, enabled in
+[OpenSSH 10.6](https://www.openssh.org/txt/release-10.6), and the earlier
+experimental `ssh-mldsa44-ed25519@openssh.com` name. Recognition does not imply
+support on every build or compatibility between these key formats; upstream
+requires regenerating/removing keys from the earlier experiment when migrating
+to 10.6.
 
 Similarly, TLS 1.3 and AES-256 do not prove PQ key exchange. PQ TLS groups do
 not make a classical certificate chain PQ-safe. Symmetric disk encryption is

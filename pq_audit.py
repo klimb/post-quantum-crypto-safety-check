@@ -38,7 +38,7 @@ SSH_PQ_KEX = {
     "sntrup761x25519-sha512",
     "sntrup761x25519-sha512@openssh.com",
 }
-SSH_PQ_KEYS = {"ssh-mldsa44-ed25519@openssh.com"}
+SSH_PQ_KEYS = {"ssh-mldsa44-ed25519", "ssh-mldsa44-ed25519@openssh.com"}
 TLS_PQ_GROUPS = {
     "MLKEM512",
     "MLKEM768",
